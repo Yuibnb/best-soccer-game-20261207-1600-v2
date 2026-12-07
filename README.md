@@ -1,8 +1,8 @@
 # Kampung Kickoff
 
 [![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
-[![Rank](https://make.fun/badge/best-soccer-game-20261207-1600/Yuibnb/best-soccer-game-20261207-1600/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard)
-[![Reward](https://make.fun/badge/best-soccer-game-20261207-1600/Yuibnb/best-soccer-game-20261207-1600/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![Rank](https://make.fun/badge/best-soccer-game-20261207-1600/Yuibnb/best-soccer-game-20261207-1600-v2/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard)
+[![Reward](https://make.fun/badge/best-soccer-game-20261207-1600/Yuibnb/best-soccer-game-20261207-1600-v2/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
 
 Entered in [make.fun](https://make.fun/bounty/best-soccer-game-20261207-1600)'s "Make the best soccer game" bounty ($100 in USDC).
 
