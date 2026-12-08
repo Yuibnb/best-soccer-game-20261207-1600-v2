@@ -16,7 +16,7 @@ export const PITCH = { x: 56, y: 92, width: 1168, height: 544 };
 export const GOAL = { mouth: 150, depth: 26 };
 
 export const BALL = {
-  radius: 11,
+  radius: 12,
   /* How fast the ball slows on the grass, in px/s^2. */
   friction: 260,
   /* The fastest a dribbled ball moves, and the fastest a shot can leave a foot. */
@@ -68,7 +68,7 @@ export const AI = {
   passChance: 0.3,
   /** A carrier may also launch a risky long shot from up to this far away. */
   longShotDistance: 460,
-  longShotChance: 0.04,
+  longShotChance: 0.07,
   /** How long (seconds) a defender must stay on the carrier before the press wins the ball. */
   pressTime: 0.55,
 };

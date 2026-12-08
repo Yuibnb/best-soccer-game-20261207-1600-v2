@@ -1,6 +1,5 @@
-// A small seeded random number generator (mulberry32): the same seed gives the same
+// A small seeded random number generator (mulberry32): the same seed gives the same game
 // match, which is what makes the screenshot scenes repeatable and the kickoff fair.
-
 export function createRandom(seed) {
   let state = seed | 0;
   return function random() {

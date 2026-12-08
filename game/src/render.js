@@ -13,7 +13,7 @@ export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
 
 /** The scoreboard's size and the crowd strip's depth, in pitch pixels. */
-const BOARD = { width: 580, height: 68, top: 12 };
+const BOARD = { width: 660, height: 84, top: 10 };
 const CROWD_STRIP = 34;
 const PANEL = { width: 640, top: 150, line: 36, bottom: 76 };
 
@@ -80,7 +80,7 @@ export function createRenderer(canvas) {
       context.fillRect(PITCH.x + (index * PITCH.width) / stripes, PITCH.y, PITCH.width / stripes, PITCH.height);
     }
     context.strokeStyle = PALETTE.line;
-    context.lineWidth = 4;
+    context.lineWidth = 5;
     context.strokeRect(PITCH.x, PITCH.y, PITCH.width, PITCH.height);
     context.beginPath();
     context.moveTo(PITCH.x + PITCH.width / 2, PITCH.y);
@@ -107,6 +107,13 @@ export function createRenderer(canvas) {
     context.arc(PITCH.x + 104, goalCenterY(), 4, 0, Math.PI * 2);
     context.arc(PITCH.x + PITCH.width - 104, goalCenterY(), 4, 0, Math.PI * 2);
     context.fill();
+    // The penalty arcs, bulging out of each box toward midfield.
+    context.beginPath();
+    context.arc(PITCH.x + 104, goalCenterY(), 58, -Math.PI / 3.4, Math.PI / 3.4);
+    context.stroke();
+    context.beginPath();
+    context.arc(PITCH.x + PITCH.width - 104, goalCenterY(), 58, Math.PI - Math.PI / 3.4, Math.PI + Math.PI / 3.4);
+    context.stroke();
     const corners = [
       [PITCH.x, PITCH.y, 0],
       [PITCH.x + PITCH.width, PITCH.y, Math.PI / 2],
@@ -129,7 +136,7 @@ export function createRenderer(canvas) {
     context.fillRect(PITCH.x + PITCH.width, top, GOAL.depth, GOAL.mouth);
     context.strokeStyle = PALETTE.net;
     context.lineWidth = 1;
-    for (let y = top; y <= bottom; y += 12) {
+    for (let y = top; y <= bottom; y += 9) {
       context.beginPath();
       context.moveTo(PITCH.x - GOAL.depth, y);
       context.lineTo(PITCH.x, y);
@@ -278,11 +285,12 @@ export function createRenderer(canvas) {
     context.lineWidth = 2;
     context.strokeRect(x, y, BOARD.width, BOARD.height);
     context.textBaseline = 'middle';
-    text(TEAM.home.short, x + 26, y + BOARD.height / 2, 30, TEAM.home.color, 'left');
-    text(TEAM.away.short, x + BOARD.width - 26, y + BOARD.height / 2, 30, TEAM.away.color, 'right');
+    text(TEAM.home.short, x + 30, y + BOARD.height / 2, 34, TEAM.home.color, 'left');
+    text(TEAM.away.short, x + BOARD.width - 30, y + BOARD.height / 2, 34, TEAM.away.color, 'right');
     const score = `${state.scoreHome} : ${state.scoreAway}`;
-    text(scoreLabel(score), FIELD.width / 2, y + BOARD.height / 2 - 2, 38, PALETTE.text, 'center');
-    text(clockLabel(formatClock(state.clock)), FIELD.width / 2, y + BOARD.height + 26, 26, PALETTE.gold, 'center');
+    text(scoreLabel(score), FIELD.width / 2 - 44, y + BOARD.height / 2 - 2, 46, PALETTE.text, 'center');
+    // The match clock rides inside the board, gold, right of the score.
+    text(clockLabel(formatClock(state.clock)), FIELD.width / 2 + 74, y + BOARD.height / 2 - 2, 34, PALETTE.gold, 'center');
     // A GOAL! banner over the pitch while the crowd celebrates.
     if (state.phase === 'goal') {
       const team = state.goalTeam === 0 ? TEAM.home : TEAM.away;

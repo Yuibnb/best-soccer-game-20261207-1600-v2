@@ -3,7 +3,6 @@
 // once by the loop, so a press between two frames is never lost and never counted twice.
 // The mouse aims: its position is read in pitch coordinates, and a click is a one-shot
 // pass or shot toward the clicked point.
-
 export const ACTION_CONFIRM = 1;
 export const ACTION_PAUSE = 2;
 export const ACTION_KICK = 4;

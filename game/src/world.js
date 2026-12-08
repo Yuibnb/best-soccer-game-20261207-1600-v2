@@ -360,6 +360,20 @@ export function createWorld(random) {
       }
       return movePlayer(player, 0, 0, false, dt);
     }
+    // The second-nearest defender does not dive in: when the ball is deep in its own
+    // half it drops to cover the lane between the ball and its goal, so the presser
+    // cannot be passed around for free.
+    if (ball.owner >= 0 && players[ball.owner].team !== player.team) {
+      const danger = player.team === 0 ? ball.x < PITCH.x + PITCH.width * 0.38 : ball.x > PITCH.x + PITCH.width * 0.62;
+      const mates = players
+        .filter((q) => q.team === player.team)
+        .sort((a, b) => distance(a.x, a.y, ball.x, ball.y) - distance(b.x, b.y, ball.x, ball.y));
+      if (danger && mates[1] === player) {
+        const coverX = ball.x + (goalTarget(player.team).x - ball.x) * 0.6;
+        const coverY = ball.y + (goalCenterY() - ball.y) * 0.6;
+        return movePlayer(player, coverX - player.x, coverY - player.y, false, dt);
+      }
+    }
     const anchor = anchorFor(player);
     return movePlayer(player, anchor.x - player.x, anchor.y - player.y, false, dt);
   }
