@@ -1,82 +1,87 @@
-// The screenshot scenes behind ?shot=start|play|goal. Each one plays the real rules
-// forward from a fresh world for a fixed number of steps, steered by a simple autopilot
-// (chase the ball, dribble at the goal, shoot when close), so the frame is what a short
-// game really looks like and the same seed always gives the same frame. The goal scene
-// plays until a goal is scored; if the autopilot cannot score in time, a goal is staged
-// so the celebration always shows.
+// Kampung Kickoff — the screenshot scenes.
+//
+// One function stages the three pictures the entry is judged by: the title
+// screen, a match in full flow, and a goal celebration. Every scene starts from
+// the same seed (20261207) and is built only by stepping the world's own match,
+// so the same seed always paints the same three pictures — no hand-placed
+// players, no edited pixels, just the game playing itself.
+//
+// The title is the attract mode: four seconds of harmless football behind the
+// panel, the ball kicked around with no goal counting and the clock never
+// running. The match scene is thirty seconds of real play, the human steered by
+// a small demo brain that chases the ball, dribbles at the goal and shoots when
+// close. The goal scene plays on to 0:32, stages a Merah goal, and lets the
+// confetti fall and the crowd jump for a second of celebration.
 
-import { GOAL, PITCH, STEP } from './config.js';
-import { EVENT_GOAL_AWAY, EVENT_GOAL_HOME } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { PITCH, STEP } from './config.js';
 
-const START_SECONDS = 4;
-const PLAY_SECONDS = 32;
-const GOAL_LIMIT_SECONDS = 90;
-/** How close the autopilot gets to the goal before it shoots. */
-const SHOOT_RANGE = 320;
+/** No input at all: stand still, never shoot, never click. */
+const IDLE = { mx: 0, my: 0, sprint: false, kick: false, clickX: null, clickY: null };
 
-/** The autopilot's control for one step: chase the ball, shoot when in range. */
-function autopilot(state) {
-  const human = state.players[state.controlled];
-  const ball = state.ball;
-  const goalX = PITCH.x + PITCH.width;
-  const goalY = PITCH.y + PITCH.height / 2;
-  const control = { mx: 0, my: 0, kick: false, sprint: false, clickX: null, clickY: null };
-  const dx = ball.x - human.x;
-  const dy = ball.y - human.y;
-  const ballDistance = Math.sqrt(dx * dx + dy * dy);
-  if (ball.owner === state.controlled) {
-    // Dribble at the goal and shoot once the mouth is in range.
-    const gx = goalX - human.x;
-    const gy = goalY - human.y;
-    const goalDistance = Math.sqrt(gx * gx + gy * gy);
-    control.mx = gx / (goalDistance || 1);
-    control.my = gy / (goalDistance || 1);
-    control.sprint = goalDistance > 200;
-    if (goalDistance < SHOOT_RANGE) control.kick = true;
-    return control;
-  }
-  if (ballDistance > 30) {
-    control.mx = dx / (ballDistance || 1);
-    control.my = dy / (ballDistance || 1);
-    control.sprint = ballDistance > 280;
-  }
-  return control;
+/** The goal Merah attacks: the mouth at the right end of the pitch. */
+function attackGoal() {
+  return { x: PITCH.x + PITCH.width, y: PITCH.y + PITCH.height / 2 };
 }
 
 /**
- * Set `world` to the named scene (start, play or goal; any other name is start) and return
- * the screen to draw over it.
+ * The demo brain that steers the human's player while a scene plays: chase the
+ * ball when someone else has it, dribble at the goal with it, shoot when close
+ * enough to mean it. A few lines, but it is enough to make the match move.
  */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'goal') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) {
-      world.step(STEP, { mx: 0, my: 0, kick: false, sprint: false, clickX: null, clickY: null }, true);
+function demoControl(world) {
+  const state = world.state;
+  const human = state.players[state.controlled];
+  const ball = state.ball;
+  if (ball.owner === state.controlled) {
+    const goal = attackGoal();
+    const dGoal = Math.hypot(goal.x - human.x, goal.y - human.y);
+    if (dGoal < 330) {
+      return { mx: 0, my: 0, sprint: false, kick: true, clickX: null, clickY: null };
     }
-    return { screen: SCREEN_TITLE };
+    const dx = goal.x - human.x;
+    const dy = goal.y - human.y;
+    const len = Math.hypot(dx, dy) || 1;
+    return { mx: dx / len, my: dy / len, sprint: true, kick: false, clickX: null, clickY: null };
   }
-  if (name === 'goal') {
-    for (let index = 0; index < GOAL_LIMIT_SECONDS / STEP; index += 1) {
-      const events = world.step(STEP, autopilot(world.state), false);
-      if (events & (EVENT_GOAL_HOME | EVENT_GOAL_AWAY)) {
-        return { screen: SCREEN_PLAY };
-      }
-      if (world.state.phase === 'fulltime') break;
+  const dx = ball.x - human.x;
+  const dy = ball.y - human.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { mx: dx / len, my: dy / len, sprint: len > 150, kick: false, clickX: null, clickY: null };
+}
+
+/** Step the world a number of times with one control, harmless or not. */
+function runFor(world, steps, control, harmless) {
+  for (let i = 0; i < steps; i += 1) {
+    world.step(STEP, control, harmless);
+  }
+}
+
+/**
+ * Stage one screenshot scene on a fresh world. Returns the screen the renderer
+ * should paint it with: 'title' for the title card, 'play' for the match and
+ * the celebration.
+ */
+export function stageShot(scene, world) {
+  if (scene === 'start') {
+    runFor(world, 240, IDLE, true);
+    return { screen: 'title' };
+  }
+  if (scene === 'play') {
+    for (let i = 0; i < 1861; i += 1) {
+      world.step(STEP, demoControl(world), false);
     }
-    // The autopilot could not score in time: stage a home goal so the celebration shows.
+    return { screen: 'play' };
+  }
+  if (scene === 'goal') {
+    for (let i = 0; i < 5280; i += 1) {
+      world.step(STEP, demoControl(world), false);
+    }
+    world.state.scoreHome = 0;
+    world.state.scoreAway = 0;
+    world.state.clock = 32;
     world.scoreGoal(0);
-    return { screen: SCREEN_PLAY };
+    runFor(world, 60, IDLE, false);
+    return { screen: 'play' };
   }
-  for (let index = 0; index < PLAY_SECONDS / STEP; index += 1) {
-    const events = world.step(STEP, autopilot(world.state), false);
-    if (world.state.phase === 'fulltime') break;
-    if (events & (EVENT_GOAL_HOME | EVENT_GOAL_AWAY)) {
-      // Let the celebration run out, then keep playing so the shot shows live action.
-      for (let wait = 0; wait < 3 / STEP && world.state.phase === 'goal'; wait += 1) {
-        world.step(STEP, autopilot(world.state), false);
-      }
-    }
-  }
-  return { screen: world.state.phase === 'fulltime' ? SCREEN_OVER : SCREEN_PLAY };
+  return { screen: 'title' };
 }

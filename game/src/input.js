@@ -1,99 +1,110 @@
-// Keyboard and mouse input for Kampung Kickoff. Held keys steer the controlled player in
-// eight directions; one-shot presses (start, pause, kick) are queued as bit flags and taken
-// once by the loop, so a press between two frames is never lost and never counted twice.
-// The mouse aims: its position is read in pitch coordinates, and a click is a one-shot
-// pass or shot toward the clicked point.
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
-export const ACTION_KICK = 4;
+// Kampung Kickoff — keyboard and mouse.
+//
+// One place owns every button the game listens to. WASD and the arrow keys steer
+// the human's player, Space shoots, Shift sprints, P pauses, and a mouse click
+// passes or shoots toward the clicked point on the pitch. The world never sees a
+// key or a pixel — it only sees the control object this module hands it each
+// frame, so the match and the keyboard stay strangers.
+//
+// A tap (Space, P, or a click) is a discrete event: it is reported once, then
+// forgotten, so holding Space does not shoot every frame and a click does not
+// keep passing forever. The directions and the sprint are levels, read fresh
+// from the keys still held down.
 
-const UP = new Set(['ArrowUp', 'KeyW']);
-const DOWN = new Set(['ArrowDown', 'KeyS']);
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const KICK = new Set(['Space']);
-const CONFIRM = new Set(['Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
-const SPRINT = new Set(['ShiftLeft', 'ShiftRight']);
+/** Which keys move the player, and in which pitch direction. */
+const MOVE_KEYS = {
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};
 
-export function createInput(target, toField) {
-  let up = false;
-  let down = false;
-  let left = false;
-  let right = false;
-  let sprint = false;
-  let actions = 0;
-  let click = null;
-  let mouseX = 0;
-  let mouseY = 0;
+/** Make the input for a canvas: canvas for clicks, toField turns a pointer into pitch coordinates. */
+export function createInput(canvas, toField) {
+  const held = new Set();
+  const tapped = new Set();
+  let kickQueued = false;
+  let clickQueued = null;
 
-  window.addEventListener('keydown', (event) => {
-    if (UP.has(event.code)) up = true;
-    else if (DOWN.has(event.code)) down = true;
-    else if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (SPRINT.has(event.code)) sprint = true;
-    else if (KICK.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_KICK;
-    } else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (UP.has(event.code)) up = false;
-    else if (DOWN.has(event.code)) down = false;
-    else if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-    else if (SPRINT.has(event.code)) sprint = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    up = false;
-    down = false;
-    left = false;
-    right = false;
-    sprint = false;
-  });
-  target.addEventListener('pointermove', (event) => {
-    const point = toField(event.clientX, event.clientY);
-    mouseX = point.x;
-    mouseY = point.y;
-  });
-  target.addEventListener('pointerdown', (event) => {
-    const point = toField(event.clientX, event.clientY);
-    mouseX = point.x;
-    mouseY = point.y;
-    click = { x: point.x, y: point.y };
-    actions |= ACTION_CONFIRM;
-  });
+  function onKeyDown(event) {
+    if (event.repeat) return;
+    const code = event.code;
+    held.add(code);
+    if (code === 'Space') {
+      kickQueued = true;
+      tapped.add('Space');
+    } else if (code === 'KeyP') {
+      tapped.add('KeyP');
+    }
+    if (code === 'Space' || Object.prototype.hasOwnProperty.call(MOVE_KEYS, code)) {
+      event.preventDefault();
+    }
+  }
 
-  return {
-    /** The steering direction, each axis -1, 0 or 1. */
-    move() {
-      return { x: (right ? 1 : 0) - (left ? 1 : 0), y: (down ? 1 : 0) - (up ? 1 : 0) };
-    },
-    /** True while a sprint key is held. */
-    sprinting() {
-      return sprint;
-    },
-    /** The mouse position in pitch coordinates. */
-    mouse() {
-      return { x: mouseX, y: mouseY };
-    },
-    /** The clicked point in pitch coordinates, once; null when no click is waiting. */
-    takeClick() {
-      const taken = click;
-      click = null;
-      return taken;
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+  function onKeyUp(event) {
+    held.delete(event.code);
+  }
+
+  function onPointerDown(event) {
+    clickQueued = toField(event.clientX, event.clientY);
+    tapped.add('Click');
+  }
+
+  function onBlur() {
+    held.clear();
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  canvas.addEventListener('pointerdown', onPointerDown);
+
+  /**
+   * The control for one world step: mx/my is the move direction (unit length or
+   * zero), sprint runs faster at the cost of stamina, kick shoots at the goal,
+   * clickX/clickY passes or shoots toward the clicked point. The momentary kick
+   * and click are consumed here, so they fire once.
+   */
+  function readControl() {
+    let mx = 0;
+    let my = 0;
+    for (const code of held) {
+      const dir = MOVE_KEYS[code];
+      if (dir) {
+        mx += dir[0];
+        my += dir[1];
+      }
+    }
+    const length = Math.hypot(mx, my);
+    if (length > 1) {
+      mx /= length;
+      my /= length;
+    }
+    const sprint = held.has('ShiftLeft') || held.has('ShiftRight');
+    const kick = kickQueued;
+    const click = clickQueued;
+    kickQueued = false;
+    clickQueued = null;
+    return {
+      mx,
+      my,
+      sprint,
+      kick,
+      clickX: click ? click.x : null,
+      clickY: click ? click.y : null,
+    };
+  }
+
+  /** The discrete taps since the last poll — 'Space', 'KeyP', 'Click'. Clears on read. */
+  function takeTapped() {
+    const out = new Set(tapped);
+    tapped.clear();
+    return out;
+  }
+
+  return { readControl, takeTapped };
 }
